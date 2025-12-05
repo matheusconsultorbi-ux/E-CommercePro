@@ -1,0 +1,5 @@
+{
+  "name": "Calculadora de Preço de Venda (E-commerce)",
+  "description": "Ferramenta para cálculo de preço de venda em marketplaces (Shopee, Mercado Livre, etc) considerando custos, impostos e margem de lucro líquida.",
+  "requestFramePermissions": []
+}
