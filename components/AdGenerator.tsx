@@ -7,15 +7,15 @@ import { ToastType } from './Toast';
 // Fix TS error for process.env
 declare const process: any;
 
-// Helper to safely get AI client without crashing the app if env is missing
+// Helper to safely get AI client
 const getAIClient = () => {
-  // Use process.env.API_KEY as per guidelines
+  // O vite.config.ts agora garante que process.env.API_KEY tenha o valor de VITE_API_KEY
   const apiKey = process.env.API_KEY;
   
-  if (!apiKey) {
-    console.warn("API_KEY is missing in environment variables.");
-    return null;
+  if (!apiKey || apiKey === "undefined") {
+    throw new Error("Chave de API não encontrada. Verifique se VITE_API_KEY está configurada na Vercel.");
   }
+  
   return new GoogleGenAI({ apiKey });
 };
 
@@ -107,13 +107,22 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
     `FOTO 3 (DETALHE/CRIATIVA): Fotografia com ângulo criativo ou close-up de detalhes do produto (${productName}). Cenário minimalista. Look premium.`
   ];
 
-  const generateFullCampaign = async () => {
-    const ai = getAIClient();
-    if (!ai) {
-      onShowToast("Erro: Chave de API não configurada.", "error");
-      return;
-    }
+  const handleError = (error: any) => {
+      console.error(error);
+      const msg = error?.message || error?.toString() || "";
+      
+      if (msg.toLowerCase().includes("billing")) {
+          onShowToast("Erro: Ative o faturamento (Billing) no Google Cloud.", "error");
+      } else if (msg.includes("API_KEY") || msg.toLowerCase().includes("key")) {
+          onShowToast("Erro: Chave de API inválida ou não configurada.", "error");
+      } else if (msg.toLowerCase().includes("quota")) {
+          onShowToast("Erro: Cota da API excedida. Tente mais tarde.", "error");
+      } else {
+          onShowToast("Erro na geração: " + msg.substring(0, 50), "error");
+      }
+  };
 
+  const generateFullCampaign = async () => {
     if (!input.productName || !input.description) {
       onShowToast("Preencha nome e descrição.", "error");
       return;
@@ -135,6 +144,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
     setCustomPrompts(['', '', '']);
 
     try {
+      const ai = getAIClient();
       const base64Data = input.image.split(',')[1];
       let mimeType = 'image/jpeg';
       const match = input.image.match(/^data:(.*?);base64,/);
@@ -160,7 +170,10 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
                     "keywords": ["tag1", "tag2", "tag3", "tag4", "tag5"]
                 }
             ` }
-        ] }
+        ],
+        config: {
+            responseMimeType: "application/json"
+        }
       });
 
       const prompts = IMAGE_PROMPTS(input.productName);
@@ -178,6 +191,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
 
       let text = textResponse.text;
       if (text) {
+        // With responseMimeType="application/json", manual cleanup is rarely needed but good for safety
         text = text.trim().replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '');
         try {
             setContent(JSON.parse(text));
@@ -203,20 +217,13 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
       onShowToast("Anúncio gerado com sucesso! (-3 Créditos)", "success");
 
     } catch (error) {
-      console.error(error);
-      onShowToast("Erro na geração. Verifique sua API Key.", "error");
+      handleError(error);
     } finally {
       setLoading(false);
     }
   };
 
   const regenerateSingleImage = async (index: number) => {
-    const ai = getAIClient();
-    if (!ai) {
-      onShowToast("Erro: Chave de API não configurada.", "error");
-      return;
-    }
-
     if (!input.image || !input.productName) return;
     
     // Cost: 1 Credit for single update
@@ -226,6 +233,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
 
     setRegeneratingIndex(index);
     try {
+        const ai = getAIClient();
         const base64Data = input.image.split(',')[1];
         let mimeType = 'image/jpeg';
         const match = input.image.match(/^data:(.*?);base64,/);
@@ -260,9 +268,8 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
                 }
             }
         }
-    } catch (e) {
-        console.error(e);
-        onShowToast("Erro ao regenerar imagem.", "error");
+    } catch (error) {
+        handleError(error);
     } finally {
         setRegeneratingIndex(null);
     }
