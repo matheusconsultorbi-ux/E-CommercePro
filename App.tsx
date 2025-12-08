@@ -47,13 +47,13 @@ const DEFAULT_PLATFORMS: PlatformConfig[] = [
   { id: 'shein', name: 'Shein', commissionRate: 16, fixedFee: 6.00, color: 'bg-neutral-900' }
 ];
 
-// Storage Keys
-const STORAGE_KEY_INPUTS = 'calc_inputs_v1';
-const STORAGE_KEY_PLATFORMS = 'calc_platforms_v2'; 
-const STORAGE_KEY_MODE = 'calc_mode_v1';
-const STORAGE_KEY_TITLE = 'calc_title_v1';
-const STORAGE_KEY_SAVED = 'calc_saved_simulations_v1';
-const STORAGE_KEY_SAVED_ADS = 'calc_saved_ads_v1';
+// Storage Keys - UPDATED FOR NEW PROJECT INSTANCE
+const STORAGE_KEY_INPUTS = 'new_app_inputs_v1';
+const STORAGE_KEY_PLATFORMS = 'new_app_platforms_v1'; 
+const STORAGE_KEY_MODE = 'new_app_mode_v1';
+const STORAGE_KEY_TITLE = 'new_app_title_v1';
+const STORAGE_KEY_SAVED = 'new_app_saved_simulations_v1';
+const STORAGE_KEY_SAVED_ADS = 'new_app_saved_ads_v1';
 
 type Tab = 'calculator' | 'ad_generator';
 

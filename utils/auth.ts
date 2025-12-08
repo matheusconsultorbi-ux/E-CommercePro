@@ -1,9 +1,9 @@
-
 import { User, UserRole, UsageLog } from '../types';
 
-const STORAGE_USERS = 'auth_users_v1';
-const STORAGE_USAGE = 'auth_usage_v1';
-const STORAGE_CURRENT_USER = 'auth_current_user_v1';
+// Storage Keys - UPDATED FOR NEW PROJECT INSTANCE
+const STORAGE_USERS = 'new_auth_users_v1';
+const STORAGE_USAGE = 'new_auth_usage_v1';
+const STORAGE_CURRENT_USER = 'new_auth_current_user_v1';
 
 // Initial Mock Data
 const DEFAULT_USERS: User[] = [
