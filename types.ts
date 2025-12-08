@@ -88,4 +88,5 @@ export interface UsageLog {
   username: string;
   feature: 'calculator' | 'ad_generator';
   timestamp: number;
+  cost: number;
 }

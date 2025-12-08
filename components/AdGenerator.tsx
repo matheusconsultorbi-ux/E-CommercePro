@@ -1,7 +1,9 @@
+
 import React, { useState, useEffect } from 'react';
 import { GoogleGenAI } from "@google/genai";
 import { AdGeneratorInput, GeneratedAdContent, SavedAd } from '../types';
-import { Sparkles, Image as ImageIcon, Copy, Loader2, Camera, Save, RefreshCw, X, Edit2, Download, Lock } from 'lucide-react';
+import { Sparkles, Image as ImageIcon, Copy, Loader2, Camera, Save, RefreshCw, X, Edit2, Download, Lock, Send } from 'lucide-react';
+import { ToastType } from './Toast';
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
@@ -10,11 +12,11 @@ interface AdGeneratorProps {
   onUpdate: (data: { input: AdGeneratorInput, content: GeneratedAdContent, generatedImages: string[] }) => void;
   onCancelEdit: () => void;
   loadedAd: SavedAd | null;
-  checkLimit?: () => boolean; // Optional prop for limit checking
+  checkLimit?: (cost?: number) => boolean; 
   userRole?: string;
+  onShowToast: (message: string, type: ToastType) => void;
 }
 
-// Helper to compress images before saving to state/storage
 const compressImage = (base64Str: string, maxWidth = 800, quality = 0.6): Promise<string> => {
   return new Promise((resolve) => {
     const img = new Image();
@@ -43,7 +45,7 @@ const compressImage = (base64Str: string, maxWidth = 800, quality = 0.6): Promis
   });
 };
 
-export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, onCancelEdit, loadedAd, checkLimit, userRole }) => {
+export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, onCancelEdit, loadedAd, checkLimit, userRole, onShowToast }) => {
   const [input, setInput] = useState<AdGeneratorInput>({
     productName: '',
     description: '',
@@ -54,16 +56,19 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
   const [content, setContent] = useState<GeneratedAdContent | null>(null);
   const [generatedImages, setGeneratedImages] = useState<string[]>([]);
   const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
+  const [customPrompts, setCustomPrompts] = useState<string[]>(['', '', '']);
 
   useEffect(() => {
     if (loadedAd) {
         setInput(loadedAd.input);
         setContent(loadedAd.content);
         setGeneratedImages(loadedAd.generatedImages);
+        setCustomPrompts(['', '', '']);
     } else {
         setInput({ productName: '', description: '', image: null });
         setContent(null);
         setGeneratedImages([]);
+        setCustomPrompts(['', '', '']);
     }
   }, [loadedAd]);
 
@@ -92,23 +97,24 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
 
   const generateFullCampaign = async () => {
     if (!input.productName || !input.description) {
-      alert("Por favor, preencha o nome e a descrição do produto.");
+      onShowToast("Preencha nome e descrição.", "error");
       return;
     }
     
     if (!input.image) {
-      alert("Por favor, faça upload de uma foto do produto para gerar o anúncio completo.");
+      onShowToast("Faça upload de uma foto.", "error");
       return;
     }
 
-    // CHECK LIMIT HERE
-    if (checkLimit && !checkLimit()) {
+    // Cost: 3 Credits for full campaign
+    if (checkLimit && !checkLimit(3)) {
         return;
     }
 
     setLoading(true);
     setGeneratedImages([]);
     setContent(null);
+    setCustomPrompts(['', '', '']);
 
     try {
       const base64Data = input.image.split(',')[1];
@@ -159,7 +165,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
             setContent(JSON.parse(text));
         } catch (e) {
             console.error("JSON Error", text);
-            alert("Erro na IA de texto.");
+            onShowToast("Erro ao processar texto da IA.", "error");
         }
       }
 
@@ -176,10 +182,11 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
          }
       }
       setGeneratedImages(newImages);
+      onShowToast("Anúncio gerado com sucesso! (-3 Créditos)", "success");
 
     } catch (error) {
       console.error(error);
-      alert("Erro ao gerar campanha.");
+      onShowToast("Erro na geração. Tente novamente.", "error");
     } finally {
       setLoading(false);
     }
@@ -188,6 +195,11 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
   const regenerateSingleImage = async (index: number) => {
     if (!input.image || !input.productName) return;
     
+    // Cost: 1 Credit for single update
+    if (checkLimit && !checkLimit(1)) {
+        return;
+    }
+
     setRegeneratingIndex(index);
     try {
         const base64Data = input.image.split(',')[1];
@@ -195,15 +207,17 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
         const match = input.image.match(/^data:(.*?);base64,/);
         if (match) mimeType = match[1];
 
+        // Use custom prompt if available, else standard prompt variation
+        const customPrompt = customPrompts[index];
         const prompts = IMAGE_PROMPTS(input.productName);
-        const variedPrompt = `${prompts[index]} (Variação ${Date.now()})`;
+        const promptToUse = customPrompt ? customPrompt : `${prompts[index]} (Variação ${Date.now()})`;
 
         const response = await ai.models.generateContent({
             model: 'gemini-2.5-flash-image',
             contents: {
                 parts: [
                     { inlineData: { mimeType: mimeType, data: base64Data } },
-                    { text: variedPrompt }
+                    { text: promptToUse }
                 ]
             }
         });
@@ -218,15 +232,22 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
                         updated[index] = compressed;
                         return updated;
                     });
+                    onShowToast("Imagem regenerada! (-1 Crédito)", "success");
                 }
             }
         }
     } catch (e) {
         console.error(e);
-        alert("Erro ao regenerar.");
+        onShowToast("Erro ao regenerar imagem.", "error");
     } finally {
         setRegeneratingIndex(null);
     }
+  };
+
+  const handleCustomPromptChange = (index: number, value: string) => {
+    const newPrompts = [...customPrompts];
+    newPrompts[index] = value;
+    setCustomPrompts(newPrompts);
   };
 
   const downloadImage = (base64Str: string, index: number) => {
@@ -245,6 +266,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
     setInput({ productName: '', description: '', image: null });
     setContent(null);
     setGeneratedImages([]);
+    setCustomPrompts(['', '', '']);
   };
 
   const handleUpdateClick = (e: React.MouseEvent) => {
@@ -403,7 +425,10 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
                         <li key={idx} className="text-sm p-2 bg-gray-50 rounded border border-gray-100 flex justify-between gap-2 group">
                           <span className="line-clamp-2">{title}</span>
                           <button 
-                            onClick={() => navigator.clipboard.writeText(title)}
+                            onClick={() => {
+                                navigator.clipboard.writeText(title);
+                                onShowToast("Copiado!", "success");
+                            }}
                             className="text-gray-400 hover:text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
                           >
                             <Copy size={14} />
@@ -441,25 +466,44 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
                     <Camera className="text-pink-600" />
                     Fotos Geradas por IA
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {generatedImages.map((imgSrc, idx) => (
-                        <div key={idx} className="group relative rounded-lg overflow-hidden border border-gray-200 shadow-sm aspect-square bg-gray-50">
-                            <img src={imgSrc} alt={`Generated ${idx}`} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
+                        <div key={idx} className="flex flex-col gap-2">
+                             <div className="group relative rounded-lg overflow-hidden border border-gray-200 shadow-sm aspect-square bg-gray-50">
+                                <img src={imgSrc} alt={`Generated ${idx}`} className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
+                                    <button
+                                        onClick={() => regenerateSingleImage(idx)}
+                                        className="bg-white p-2 rounded-full shadow hover:bg-gray-100 text-indigo-600"
+                                        title="Regenerar Foto"
+                                        disabled={regeneratingIndex === idx}
+                                    >
+                                        {regeneratingIndex === idx ? <Loader2 size={18} className="animate-spin"/> : <RefreshCw size={18}/>}
+                                    </button>
+                                    <button
+                                        onClick={() => downloadImage(imgSrc, idx)}
+                                        className="bg-white p-2 rounded-full shadow hover:bg-gray-100 text-green-600"
+                                        title="Baixar Foto"
+                                    >
+                                        <Download size={18} />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="flex gap-1">
+                                <input 
+                                    type="text" 
+                                    placeholder="Descreva para alterar..."
+                                    value={customPrompts[idx] || ''}
+                                    onChange={(e) => handleCustomPromptChange(idx, e.target.value)}
+                                    className="flex-1 text-xs border border-gray-300 rounded px-2 py-1.5 focus:border-indigo-500 focus:outline-none"
+                                />
                                 <button
                                     onClick={() => regenerateSingleImage(idx)}
-                                    className="bg-white p-2 rounded-full shadow hover:bg-gray-100 text-indigo-600"
-                                    title="Regenerar Foto"
                                     disabled={regeneratingIndex === idx}
+                                    className="bg-indigo-50 text-indigo-600 p-1.5 rounded border border-indigo-100 hover:bg-indigo-100"
+                                    title="Regenerar com prompt"
                                 >
-                                    {regeneratingIndex === idx ? <Loader2 size={18} className="animate-spin"/> : <RefreshCw size={18}/>}
-                                </button>
-                                <button
-                                    onClick={() => downloadImage(imgSrc, idx)}
-                                    className="bg-white p-2 rounded-full shadow hover:bg-gray-100 text-green-600"
-                                    title="Baixar Foto"
-                                >
-                                    <Download size={18} />
+                                    <Send size={14} />
                                 </button>
                             </div>
                         </div>
