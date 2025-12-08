@@ -1,15 +1,19 @@
-
 import React, { useState, useEffect } from 'react';
 import { GoogleGenAI } from "@google/genai";
 import { AdGeneratorInput, GeneratedAdContent, SavedAd } from '../types';
 import { Sparkles, Image as ImageIcon, Copy, Loader2, Camera, Save, RefreshCw, X, Edit2, Download, Lock, Send } from 'lucide-react';
 import { ToastType } from './Toast';
 
+// Fix TS error for process.env
+declare const process: any;
+
 // Helper to safely get AI client without crashing the app if env is missing
 const getAIClient = () => {
+  // Use process.env.API_KEY as per guidelines
   const apiKey = process.env.API_KEY;
+  
   if (!apiKey) {
-    console.warn("API_KEY is missing. Check Environment Variables.");
+    console.warn("API_KEY is missing in environment variables.");
     return null;
   }
   return new GoogleGenAI({ apiKey });
@@ -106,7 +110,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
   const generateFullCampaign = async () => {
     const ai = getAIClient();
     if (!ai) {
-      onShowToast("Erro de Configuração: API Key não encontrada.", "error");
+      onShowToast("Erro: Chave de API não configurada.", "error");
       return;
     }
 
@@ -200,7 +204,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
 
     } catch (error) {
       console.error(error);
-      onShowToast("Erro na geração. Tente novamente.", "error");
+      onShowToast("Erro na geração. Verifique sua API Key.", "error");
     } finally {
       setLoading(false);
     }
@@ -209,7 +213,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
   const regenerateSingleImage = async (index: number) => {
     const ai = getAIClient();
     if (!ai) {
-      onShowToast("Erro de Configuração: API Key não encontrada.", "error");
+      onShowToast("Erro: Chave de API não configurada.", "error");
       return;
     }
 
