@@ -9,9 +9,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-ui': ['lucide-react'],
-          'feature-ai': ['@google/genai'], // Isola a biblioteca de IA
+          vendor_react: ['react', 'react-dom'],
+          vendor_ui: ['lucide-react'],
+          feature_ai: ['@google/genai'],
         },
       },
     },
