@@ -170,7 +170,7 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
                     "keywords": ["tag1", "tag2", "tag3", "tag4", "tag5"]
                 }
             ` }
-        ],
+        ] },
         config: {
             responseMimeType: "application/json"
         }
