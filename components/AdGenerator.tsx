@@ -5,7 +5,15 @@ import { AdGeneratorInput, GeneratedAdContent, SavedAd } from '../types';
 import { Sparkles, Image as ImageIcon, Copy, Loader2, Camera, Save, RefreshCw, X, Edit2, Download, Lock, Send } from 'lucide-react';
 import { ToastType } from './Toast';
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Helper to safely get AI client without crashing the app if env is missing
+const getAIClient = () => {
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) {
+    console.warn("API_KEY is missing. Check Environment Variables.");
+    return null;
+  }
+  return new GoogleGenAI({ apiKey });
+};
 
 interface AdGeneratorProps {
   onSaveNew: (data: { input: AdGeneratorInput, content: GeneratedAdContent, generatedImages: string[] }) => void;
@@ -96,6 +104,12 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
   ];
 
   const generateFullCampaign = async () => {
+    const ai = getAIClient();
+    if (!ai) {
+      onShowToast("Erro de Configuração: API Key não encontrada.", "error");
+      return;
+    }
+
     if (!input.productName || !input.description) {
       onShowToast("Preencha nome e descrição.", "error");
       return;
@@ -193,6 +207,12 @@ export const AdGenerator: React.FC<AdGeneratorProps> = ({ onSaveNew, onUpdate, o
   };
 
   const regenerateSingleImage = async (index: number) => {
+    const ai = getAIClient();
+    if (!ai) {
+      onShowToast("Erro de Configuração: API Key não encontrada.", "error");
+      return;
+    }
+
     if (!input.image || !input.productName) return;
     
     // Cost: 1 Credit for single update
